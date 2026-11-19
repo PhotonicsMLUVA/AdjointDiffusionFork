@@ -9,4 +9,5 @@ wandb
 wandb/*
 sensitivity.png
 final.npy
-
+figures
+figures/*
