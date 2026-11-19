@@ -1,0 +1,12 @@
+__pycache__/*
+__pycache__
+log/*
+log
+log_sample/*
+log_sample
+.ipynb_checkpoints
+wandb
+wandb/*
+sensitivity.png
+final.npy
+
