@@ -13,6 +13,21 @@ from guided_diffusion.script_util import (
     args_to_dict,
 )
 
+def make_eta_schedule(n_steps, eta, kind="constant", eta_end=None, start=0.0):
+    """One eta per sampling step. Index 0 = first (noisiest) step.
+    Holds eta until fraction `start` of the run, then moves to eta_end by the last step."""
+    if kind == "constant" or eta_end is None:
+        return np.full(n_steps, float(eta))
+    p = np.linspace(0.0, 1.0, n_steps)                          # progress through the run
+    s = np.clip((p - start) / max(1.0 - start, 1e-12), 0, 1)   # 0 before start, 1 at the end
+    if kind == "linear":
+        w = s
+    elif kind == "cosine":
+        w = 0.5 * (1 - np.cos(np.pi * s))                       # smooth start and finish
+    else:
+        raise ValueError(f"unknown eta schedule: {kind}")
+    return eta + (eta_end - eta) * w
+
 
 def model_out_to_standard_image(sample):
     sample = ((sample + 1) * 127.5).clamp(0, 255).to(th.uint8)
@@ -22,9 +37,22 @@ def model_out_to_standard_image(sample):
 def run_sampling(args, logger, sim=None):
 
     assert args.guidance_type in ['dps', 'dds']
+    
+    n_eta_steps = int(args.timestep_respacing) if args.timestep_respacing else args.diffusion_steps
+    eta_end = args.eta_end if args.eta_end >= 0 else None
+    
+    eta_schedule = make_eta_schedule(
+    	n_steps = n_eta_steps,
+    	eta = args.eta,
+    	kind = args.eta_schedule,
+    	eta_end = eta_end,
+    	start = args.eta_decay_start
+    )
+    
     my_kwargs = {
         'sim_guided': args.sim_guided,
         'eta': args.eta,
+        'eta_schedule': eta_schedule,
         'exp_name': os.path.basename(args.log_dir),
         'prop_dir': args.prop_dir,
         'save_inter': args.save_inter,
@@ -37,6 +65,7 @@ def run_sampling(args, logger, sim=None):
         'sim_type': args.sim_type,
         'tsr': args.tsr,
         'manual_class_id': args.manual_class_id,
+        'log_dir': args.log_dir
     }
 
     if sim is not None:
@@ -178,6 +207,9 @@ def create_argparser():
         save_img=False,
         sim_guided=False, # parameters for simulation-guided sampling
         eta=1.0,
+        eta_schedule='constant',
+        eta_end=-1.0, # not used
+        eta_decay_start=0.0,
         prop_dir='top',
         save_inter=False,
         interval=10,

@@ -576,13 +576,22 @@ class GaussianDiffusion:
         eta = 0.0
         t_cur = t[0].item()
         
-        if my_kwargs['sim_guided'] and ( t_cur % my_kwargs['inter_rate'] == 0 ) and ( t_cur > my_kwargs['stoptime'] * self.num_timesteps ):
-            assert x.shape[0] == 1  # only support batch size 1 for now
+        if 'eta_schedule' in my_kwargs:
+            step = (self.num_timesteps - 1) - t_cur
+            eta_step = float(my_kwargs['eta_schedule'][step])
+        else:
+            eta_step = my_kwargs['eta']
             
+        if(my_kwargs['sim_guided']
+                and eta_step > 0
+                and (t_cur % my_kwargs['inter_rate'] == 0)
+                and (t_cur > my_kwargs['stoptime'] * self.num_timesteps)):
+            
+            assert x.shape[0] == 1
             from time import time
-            start = time()
             
-            eta = my_kwargs['eta']
+            start = time()
+            eta = eta_step
             
             if my_kwargs['guidance_type'] == 'dps':
                 # Goal: Compute the gradient of fom w.r.t. xt
@@ -806,7 +815,7 @@ class GaussianDiffusion:
             
             wandb.log({
                 'fom (final, binarized and island-deleted)': fom_island2,
-                "generated_fianl": [wandb.Image(1-array_original)],
+                "generated_final": [wandb.Image(1-array_original)],
                 "highlighted, final": [wandb.Image(plt3)]
             })
 
@@ -823,7 +832,7 @@ class GaussianDiffusion:
                 'euler_number with 1 connectivity (converted)': euler_number_converted,
             })
 
-            np.save('final.npy', array_converted_processed)
+            np.save(os.path.join(my_kwargs['log_dir'], 'final.npy'), array_original)
             print('Array saved as final.npy.')
 
             if my_kwargs['sim_type'] == "CIS_sim":
