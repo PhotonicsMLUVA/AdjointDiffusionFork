@@ -30,7 +30,7 @@ def _sio2():
 
 
 @dataclass
-class SplitterConfig:
+class Config:
     Nx: int = 64
     Ny: int = 64
     pixel: float = 3 / 64            # design pixel size (um): 3 um region at 64 px
@@ -195,7 +195,7 @@ def _scalar(v):
 
 def make_sampler_sim(cfg=None):
     """Returns a function with the signature p_sample expects: (fom, gradient)."""
-    cfg = cfg or SplitterConfig()
+    cfg = cfg or Config()
 
     def splitter_sim(struct_np, t, exp_name, prop_dir='top', save_inter=False, interval=1, flag_last=False):
         mp.verbosity(0)
@@ -213,7 +213,7 @@ def make_sampler_sim(cfg=None):
 def evaluate(design, cfg=None, verbose=False):
     """Forward run only (no adjoint if your Meep supports need_gradient=False).
     Returns transmission into each output's fundamental mode, ratio, reflection and remaining loss."""
-    cfg = cfg or SplitterConfig()
+    cfg = cfg or Config()
     mp.verbosity(1 if verbose else 0)
     opt, _, _ = _build_opt(cfg, with_diagnostics=True)
     x = _prep(design, cfg)
@@ -249,7 +249,7 @@ def get_fields(design, cfg=None, component=None):
         monitors   list of (x, y_center, height) for the input and two output monitors
     Arrays are indexed [x, y]; use .T with origin="lower" to plot x horizontally.
     """
-    cfg = cfg or SplitterConfig()
+    cfg = cfg or Config()
     mp.verbosity(0)
     sim, dv, _ = _build_sim(cfg)
     dv.update_weights(_prep(design, cfg))
@@ -294,7 +294,7 @@ def load_png(path, cfg=None, match_image_orientation=False):
     """Load a dataset PNG as a 0/1 array in the sampler's [x, y] convention.
     match_image_orientation=True reorders it so Meep shows it the way the PNG looks (image top = +y)."""
     from PIL import Image
-    cfg = cfg or SplitterConfig()
+    cfg = cfg or Config()
     arr = (np.asarray(Image.open(path).convert("L"), dtype=float) / 255.0 > 0.5).astype(float)
     if arr.shape != (cfg.Nx, cfg.Ny):
         raise ValueError(f"{path} is {arr.shape}, expected {(cfg.Nx, cfg.Ny)}")

@@ -753,7 +753,7 @@ class GaussianDiffusion:
             plt.imshow(np.squeeze(np.abs(sensitivity.reshape(side, side))))
             plt.xlabel("x")
             plt.ylabel("y")
-            plt.savefig("sensitivity.png")
+            plt.savefig(os.path.join(my_kwargs['log_dir'], 'sensitivity.png'))
             cmap = plt.cm.get_cmap()
             colormapping = plt.cm.ScalarMappable(cmap=cmap)
             cbar = fig.colorbar(colormapping, ax=plt.gca())

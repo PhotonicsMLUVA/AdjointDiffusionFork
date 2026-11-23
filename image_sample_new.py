@@ -67,6 +67,10 @@ def run_sampling(args, logger, sim=None):
         'manual_class_id': args.manual_class_id,
         'log_dir': args.log_dir
     }
+    
+    if args.seed >= 0:
+        th.manual_seed(args.seed)
+        np.random.seed(args.seed)
 
     if sim is not None:
             my_kwargs['simulation_'] = sim
@@ -219,6 +223,7 @@ def create_argparser():
         stoptime=0.0,
         use_adjgrad_norm = False,
         sim_type = 'waveguide',
+        seed=-1,
         tsr=100
     )
     defaults.update(model_and_diffusion_defaults())
@@ -227,8 +232,16 @@ def create_argparser():
     return parser
 
 def main():
+
+    from guided_diffusion import logger
+    import meep_sims.splitter_1by2 as splitter_1by2
+    
+    sim_cfg = splitter_1by2.SplitterConfig()
+    sim = splitter_1by2.make_sampler_sim(cfg=sim_cfg)
+
     args = create_argparser().parse_args()
-    run_sampling(args)
+    logger.configure(dir=args.log_dir)
+    run_sampling(args, logger, sim)
 
 if __name__ == "__main__":
     main()
