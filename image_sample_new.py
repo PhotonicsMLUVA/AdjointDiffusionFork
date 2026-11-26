@@ -13,20 +13,11 @@ from guided_diffusion.script_util import (
     args_to_dict,
 )
 
-def make_eta_schedule(n_steps, eta, kind="constant", eta_end=None, start=0.0):
-    """One eta per sampling step. Index 0 = first (noisiest) step.
-    Holds eta until fraction `start` of the run, then moves to eta_end by the last step."""
-    if kind == "constant" or eta_end is None:
-        return np.full(n_steps, float(eta))
-    p = np.linspace(0.0, 1.0, n_steps)                          # progress through the run
-    s = np.clip((p - start) / max(1.0 - start, 1e-12), 0, 1)   # 0 before start, 1 at the end
-    if kind == "linear":
-        w = s
-    elif kind == "cosine":
-        w = 0.5 * (1 - np.cos(np.pi * s))                       # smooth start and finish
-    else:
-        raise ValueError(f"unknown eta schedule: {kind}")
-    return eta + (eta_end - eta) * w
+def n_simulations(sched, inter_rate=1):
+    """Meep runs a schedule will use: 2 per guided step + 3 at t = 0."""
+    t_cur = len(sched) - 1 - np.arange(len(sched))
+    guided = (sched > 0) & (t_cur % inter_rate == 0) & (t_cur > 0)
+    return 2 * int(guided.sum()) + 3
 
 
 def model_out_to_standard_image(sample):
@@ -38,21 +29,9 @@ def run_sampling(args, logger, sim=None):
 
     assert args.guidance_type in ['dps', 'dds']
     
-    n_eta_steps = int(args.timestep_respacing) if args.timestep_respacing else args.diffusion_steps
-    eta_end = args.eta_end if args.eta_end >= 0 else None
-    
-    eta_schedule = make_eta_schedule(
-    	n_steps = n_eta_steps,
-    	eta = args.eta,
-    	kind = args.eta_schedule,
-    	eta_end = eta_end,
-    	start = args.eta_decay_start
-    )
-    
     my_kwargs = {
         'sim_guided': args.sim_guided,
         'eta': args.eta,
-        'eta_schedule': eta_schedule,
         'exp_name': os.path.basename(args.log_dir),
         'prop_dir': args.prop_dir,
         'save_inter': args.save_inter,
@@ -85,7 +64,20 @@ def run_sampling(args, logger, sim=None):
     model, diffusion = create_model_and_diffusion(
             **args_to_dict(args, model_and_diffusion_defaults().keys())
     )
+    
+    n_steps = diffusion.num_timesteps
+    if args.eta_file:
+        sched = np.asarray(np.load(args.eta_file), dtype=float).ravel()
+        if len(sched) != n_steps:
+            logger.log(f"eta schedule has {len(sched)} values for {n_steps} steps; resampling")
+            sched = np.interp(np.linspace(0, 1, n_steps), np.linspace(0, 1, len(sched)), sched)
+    else:
+        sched = np.full(n_steps, float(args.eta))
 
+    my_kwargs['eta_schedule'] = sched
+    np.save(os.path.join(logger.get_dir(), "eta_schedule.npy"), sched)    # record what this run used
+    logger.log(f"eta schedule from '{args.eta_file or 'constant'}': {n_simulations(sched, args.inter_rate)} simulations")
+    
     model.load_state_dict(
             dist_util.load_state_dict(args.model_path, map_location='cpu')
     )
@@ -211,9 +203,7 @@ def create_argparser():
         save_img=False,
         sim_guided=False, # parameters for simulation-guided sampling
         eta=1.0,
-        eta_schedule='constant',
-        eta_end=-1.0, # not used
-        eta_decay_start=0.0,
+        eta_file='',
         prop_dir='top',
         save_inter=False,
         interval=10,

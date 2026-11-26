@@ -11,7 +11,16 @@ def run_single(args):
     
     sim_mod = importlib.import_module(args.sim_module)
     
-    sim_cfg = sim_mod.Config()
+    sim_cfg = None
+    if args.sim_cfg_file:
+        with open(args.sim_cfg_file, 'rb') as fd:
+            sim_cfg = pickle.load(fd)
+    else:
+        sim_cfg = sim_mod.Config()
+        
+    with open(f'{args.log_dir}/sim_cfg.pkl', 'wb') as fd:
+        pickle.dump(sim_cfg, fd)
+        
     sim = sim_mod.make_sampler_sim(cfg=sim_cfg)
     
     logger.configure(dir=args.log_dir)
@@ -44,6 +53,7 @@ def run_single(args):
 def create_argparser():
     parser = image_sample.create_argparser()
     parser.add_argument('--sim_module', type=str, required=True)
+    parser.add_argument('--sim_cfg_file', type=str, default='')
     return parser
     
 if __name__ == '__main__':
