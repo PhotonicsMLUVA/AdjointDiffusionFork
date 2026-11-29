@@ -94,7 +94,7 @@ def run_sampling(args, logger, sim=None):
             sample_fun = diffusion.ddim_sample_loop
             
     channels = 1 if args.gray_imgs else 3
-    sample_shape = (args.batch_size, channels, args.image_size, args.image_size)
+    sample_shape = (args.batch_size, channels, args.nx, args.ny)
 
     logger.log('sampling...')
     all_images = []
@@ -214,7 +214,9 @@ def create_argparser():
         use_adjgrad_norm = False,
         sim_type = 'waveguide',
         seed=-1,
-        tsr=100
+        tsr=100,
+        nx=64,
+        ny=64
     )
     defaults.update(model_and_diffusion_defaults())
     parser = argparse.ArgumentParser()

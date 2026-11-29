@@ -9,6 +9,7 @@ from guided_diffusion import logger
 
 def run_single(args):
     
+    os.makedirs(args.log_dir, exist_ok=True)
     sim_mod = importlib.import_module(args.sim_module)
     
     sim_cfg = None
@@ -17,7 +18,8 @@ def run_single(args):
             sim_cfg = pickle.load(fd)
     else:
         sim_cfg = sim_mod.Config()
-        
+    
+    
     with open(f'{args.log_dir}/sim_cfg.pkl', 'wb') as fd:
         pickle.dump(sim_cfg, fd)
         

@@ -745,12 +745,13 @@ class GaussianDiffusion:
                 my_kwargs['interval'],
                 flag_last=True
             )
-            side = sample_bin_.shape[-1]  # 64 for the original setup; follows --image_size
-            x_image = sample_bin_.reshape(side, side, 1)
+            
+            nx_s, ny_s = sample_bin_.shape[-2:]          # design size, square or not
+            x_image = sample_bin_.reshape(nx_s, ny_s, 1)
             print('fom (final, after binarization): ', fom)
 
             fig = plt.figure(figsize=(20,20))
-            plt.imshow(np.squeeze(np.abs(sensitivity.reshape(side, side))))
+            plt.imshow(np.squeeze(np.abs(sensitivity.reshape(nx_s, ny_s))))
             plt.xlabel("x")
             plt.ylabel("y")
             plt.savefig(os.path.join(my_kwargs['log_dir'], 'sensitivity.png'))
