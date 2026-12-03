@@ -1,3 +1,43 @@
+## Reproducible schedule sweep
+
+`schedule_sweep.py` completes the experiment grid started in
+`splitter_1by2_scheduling_coverage.ipynb`: constant, middle-cut and alternating
+guidance, compared with matching seeds for sigma 2, 5 and 8. It uses the
+existing trained conditional model and 1x2 splitter simulation.
+
+Plan the default 27 jobs without a GPU, Meep or a checkpoint download:
+
+```bash
+python schedule_sweep.py \
+  --model-path ../models/sigma2_5_8/ema_0.9999_025000.pt \
+  --dry-run
+```
+
+Run on a GPU server in the existing `adjoint_diffusion` environment:
+
+```bash
+python schedule_sweep.py \
+  --model-path ../models/sigma2_5_8/ema_0.9999_025000.pt \
+  --output-dir log_sample/sim-guided/schedule-sweep
+```
+
+The default uses one sampler process per GPU in `CUDA_VISIBLE_DEVICES`, or
+GPU 0 if no mask is set. Use `--gpus 0 1` to select a subset of your allocation.
+For a single-design smoke run, add `--schedules constant --class-ids 0 --seeds 0`.
+Use a different output directory for the full grid after a smoke run.
+
+Add `--resume` to the same command after an interruption. It verifies the
+checkpoint, settings, source hashes and completed artifacts, skips valid
+results, and retries incomplete jobs in fresh attempt directories. Failures
+produce a nonzero exit code and retain their logs. See
+[the experiment guide](docs/schedule-sweep.md) for outputs, comparisons and limits.
+
+Runner tests need Python and NumPy only:
+
+```bash
+python -m unittest discover -s tests -v
+```
+
 ## Setting up on cs compute servers. 
 I use the NoMachine as a jumping off point / for editing and hosting jupyter notebook servers.
 
