@@ -6,12 +6,13 @@ import argparse
 
 from guided_diffusion import dist_util
 from guided_diffusion.script_util import (
-    NUM_CLASSES,
     model_and_diffusion_defaults,
     create_model_and_diffusion,
     add_dict_to_argparser,
     args_to_dict,
 )
+from guided_diffusion.symmetry import SYMMETRY_LABELS
+
 
 def n_simulations(sched, inter_rate=1):
     """Meep runs a schedule will use: 2 per guided step + 3 at t = 0."""
@@ -28,6 +29,7 @@ def model_out_to_standard_image(sample):
 def run_sampling(args, logger, sim=None):
 
     assert args.guidance_type in ['dps', 'dds']
+    num_classes = len(SYMMETRY_LABELS) if args.class_scheme == "symmetry" else args.num_classes
     
     my_kwargs = {
         'sim_guided': args.sim_guided,
@@ -76,7 +78,8 @@ def run_sampling(args, logger, sim=None):
 
     my_kwargs['eta_schedule'] = sched
     np.save(os.path.join(logger.get_dir(), "eta_schedule.npy"), sched)    # record what this run used
-    logger.log(f"eta schedule from '{args.eta_file or 'constant'}': {n_simulations(sched, args.inter_rate)} simulations")
+    n_runs = n_simulations(sched, args.inter_rate) if args.sim_guided else 0
+    logger.log(f"eta schedule from '{args.eta_file or 'constant'}': {n_runs} simulations")
     
     model.load_state_dict(
             dist_util.load_state_dict(args.model_path, map_location='cpu')
@@ -105,7 +108,7 @@ def run_sampling(args, logger, sim=None):
         if args.class_cond:
                 classes = None
                 if args.manual_class_id != "":
-                        assert 0 <= int(args.manual_class_id) < args.num_classes
+                        assert 0 <= int(args.manual_class_id) < num_classes
                         classes = th.ones(
                             args.batch_size,
                             dtype = th.long,
@@ -116,7 +119,7 @@ def run_sampling(args, logger, sim=None):
                 else:
                         classes = th.randint(
                                 low = 0,
-                                high = args.num_classes,
+                                high = num_classes,
                                 size = (args.batch_size,),
                                 device = dist_util.dev()
                         )
@@ -226,12 +229,12 @@ def create_argparser():
 def main():
 
     from guided_diffusion import logger
-    import meep_sims.splitter_1by2 as splitter_1by2
-    
-    sim_cfg = splitter_1by2.SplitterConfig()
-    sim = splitter_1by2.make_sampler_sim(cfg=sim_cfg)
-
     args = create_argparser().parse_args()
+    sim = None
+    if args.sim_guided:
+        import meep_sims.splitter_1by2 as splitter_1by2
+
+        sim = splitter_1by2.make_sampler_sim(cfg=splitter_1by2.Config())
     logger.configure(dir=args.log_dir)
     run_sampling(args, logger, sim)
 

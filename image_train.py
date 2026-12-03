@@ -40,6 +40,7 @@ def main():
         batch_size=args.batch_size,
         image_size=args.image_size,
         class_cond=args.class_cond,
+        class_scheme=args.class_scheme,
         gray_imgs=args.gray_imgs, ##### modified by sum: for admitting grayscale images #####
     )
 

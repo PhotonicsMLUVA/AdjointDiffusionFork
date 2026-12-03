@@ -1,0 +1,14 @@
+{
+  "slurm_job": 23743048,
+  "gpu": "NVIDIA RTX A6000",
+  "training_steps": 25000,
+  "checkpoint": "ema_0.9999_025000.pt",
+  "checkpoint_bytes": 368240345,
+  "checkpoint_sha256": "eefb9ea1819d359aa30d2b66adbce5dd247d6f478caea29841032f09618f7670",
+  "elapsed_seconds": 27284.515,
+  "published_log_redactions": [
+    "cluster username",
+    "cluster filesystem paths",
+    "compute node"
+  ]
+}

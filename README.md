@@ -48,9 +48,9 @@ pip install mpi4py
 ## Training
 I basically did what the original readme says. In 01-train.sh, LOG_DIR is the place where all the model checkpoints will be saved.
 
-To train the no conditional model, I ran generate_datasets.py once, set `DATA_DIR = datasets/` and then set `--class_cond = False`, `GPU_ID = 0`. 
+To train the no conditional model, I ran dataset_generation.py once, set `DATA_DIR = datasets/` and then set `--class_cond = False`, `GPU_ID = 0`.
 
-For the conditional model, I ran generate_datasets.py three times and changed the `k` value in the script (sigma in the paper) to match the ones they used 2, 5, and 8 and then ran rename_datasets.sh to give the files the right naming for training. Then i ran with all the same settings as the no conditional model except for `--class_cond=True` this time.
+For the conditional model, I ran dataset_generation.py three times and changed the `k` value in the script (sigma in the paper) to match the ones they used 2, 5, and 8 and then ran rename_dataset.sh to give the files the right naming for training. Then i ran with all the same settings as the no conditional model except for `--class_cond=True` this time.
 
 For the conditional model with 3 different sigma values, i ran for 24000 iterations which took ~10 hours IIRC.
 
@@ -64,3 +64,79 @@ I removed this and rewrote `image_sample.py` as a function which can be called b
 `image_sample_new.py` works exactly the same as `image_sample.py` just as a function call with the function that sets up and runs the simulation as a parameter. All of the parameters passed with `args` are the same as they are in `image_sample.py` and `01-sample.sh`.
 
 
+## Reproduce the 64×64 sigma-conditioned model
+
+Run from the repository root on a Linux machine with the environment above.
+Install Jupyter with `pip install notebook` if you plan to run the notebooks.
+Use `export WANDB_MODE=offline` to keep sampling logs local.
+
+Generate the original three dataset classes in a fresh dataset directory and train with the settings in `01-train.sh`.
+
+```bash
+for k in 2 5 8; do
+    python dataset_generation.py --k "$k" --label-sigma
+done
+python image_train.py --data_dir datasets/64 --log_dir log/sigma2_5_8 \
+    --gpu_id 0 --dropout 0.1 --class_cond True --gray_imgs True \
+    --learn_sigma True --diffusion_steps 1000 --noise_schedule cosine \
+    --lr 1e-4 --batch_size 128 --microbatch 64
+```
+
+The filename prefixes assign class IDs 0, 1, and 2 for k=2, 5, and 8. For the
+notebooks, use the matching EMA checkpoint at
+`../models/sigma2_5_8/ema_0.9999_025000.pt` or set `model_path` in each
+notebook to your EMA checkpoint. Training saves an EMA checkpoint every 1,000
+steps and continues until stopped. The original README also links to the
+[upstream pretrained models](https://zenodo.org/records/15399997).
+
+Launch `jupyter notebook` from the repository root and run all cells in
+`no_adjoint_example.ipynb` and `splitter_1by2_example.ipynb`. The first notebook
+uses a zero-gradient callback and 100 reverse steps per class. The second uses
+the Meep 1×2 splitter and 25 reverse steps per class, then evaluates the saved
+designs and plots the fields. Each notebook uses 1,000 base diffusion steps.
+
+## Train and sample with symmetry conditioning
+
+```bash
+python dataset_generation.py --symmetry --seed 0
+python image_train.py --data_dir datasets_symmetry/64/sigma5 --log_dir log/symmetry_k5 \
+    --gpu_id 0 --dropout 0.1 --class_cond True --class_scheme symmetry --gray_imgs True \
+    --learn_sigma True --diffusion_steps 1000 --noise_schedule cosine \
+    --lr 1e-4 --batch_size 128 --microbatch 64
+python image_sample.py --model_path log/symmetry_k5/ema_0.9999_025000.pt \
+    --log_dir log_sample/symmetry_k5/D4 --gpu_id 0 --dropout 0.1 \
+    --class_cond True --class_scheme symmetry --gray_imgs True --learn_sigma True \
+    --diffusion_steps 1000 --noise_schedule cosine --timestep_respacing 100 \
+    --manual_class_id 4 --batch_size 1 --num_samples 1 --save_img True
+```
+
+The generator uses k=5 for every image and writes 6,000 binary PNGs per class
+by default. Use `--count` to change the number per class and `--output-root` to
+generate another dataset. The final thresholded image must match its class
+exactly. Designs are indexed as `[x, y]`, as in the Meep splitter.
+
+| ID | Folder | Exact symmetry |
+| --- | --- | --- |
+| 0 | `asymmetric` | Identity only |
+| 1 | `mirror_x` | Reflection across the x-axis (reverse y) |
+| 2 | `mirror_y` | Reflection across the y-axis (reverse x) |
+| 3 | `D2` | Both axis reflections and 180° rotation |
+| 4 | `D4` | Both axis reflections, both diagonal reflections, and all quarter rotations |
+
+The symmetry model learns from one class label per image. Its samples can be
+checked for exact symmetry with `guided_diffusion.symmetry.classify_symmetry`
+after binarization.
+
+### Trained five-class model
+
+The [Rivanna training run](runs/23743048/) contains the step-25,000 EMA
+checkpoint, training metrics, Slurm output, and configuration. Install Git LFS
+and run `git lfs pull` to download the weights. The model was trained from
+scratch on 30,000 masks at `k=5` with symmetry as its class condition.
+
+On Rivanna, submit `sample_symmetry.sbatch` from the repository directory with
+your Slurm allocation and checkpoint path. The job generates 32 unguided
+samples per class with 100 reverse steps and fixed class-specific seeds.
+`evaluate_symmetry.py` thresholds saved grayscale pixels at 128, reports exact
+class matches and pixel mismatch rates, and saves a contact sheet. It reports
+constant masks separately because they satisfy every symmetry trivially.

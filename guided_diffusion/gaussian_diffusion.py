@@ -731,7 +731,7 @@ class GaussianDiffusion:
                     
         sample = out["mean"] + nonzero_mask * th.exp(0.5 * out["log_variance"]) * noise + eta * xt_grad
         
-        if t_cur == 0:
+        if t_cur == 0 and my_kwargs['sim_guided']:
             sample_bin = sample.detach().clone().cpu().numpy() * 0.5 + 0.5
             sample_bin_ = sample_bin
             sample_bin_[sample_bin_ > 0.5] = 1.0
@@ -755,7 +755,7 @@ class GaussianDiffusion:
             plt.xlabel("x")
             plt.ylabel("y")
             plt.savefig(os.path.join(my_kwargs['log_dir'], 'sensitivity.png'))
-            cmap = plt.cm.get_cmap()
+            cmap = plt.get_cmap()
             colormapping = plt.cm.ScalarMappable(cmap=cmap)
             cbar = fig.colorbar(colormapping, ax=plt.gca())
             wandb.log({"sensitivity": plt})
@@ -940,12 +940,12 @@ class GaussianDiffusion:
             wandb.init(project=simulationlabel+"_diffusion")
             wandb.run.name = "class"+str(my_kwargs['manual_class_id'])+"_eta"+str(my_kwargs['eta'])+"_tsr"+str(my_kwargs['tsr'])
             	
-        cfg = {
-            'eta': my_kwargs['eta'],
-            'tsr': len(indices),
-            'class': model_kwargs['y'][0].item() if model_kwargs is not None and 'y' in model_kwargs else None,
-        }
-        wandb.config.update(cfg)
+            cfg = {
+                'eta': my_kwargs['eta'],
+                'tsr': len(indices),
+                'class': model_kwargs['y'][0].item() if model_kwargs is not None and 'y' in model_kwargs else None,
+            }
+            wandb.config.update(cfg, allow_val_change=True)
 
         for i in indices:
             t = th.tensor([i] * shape[0], device=device)

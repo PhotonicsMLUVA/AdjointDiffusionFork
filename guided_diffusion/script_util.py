@@ -3,6 +3,7 @@ import inspect
 
 from . import gaussian_diffusion as gd
 from .respace import SpacedDiffusion, space_timesteps
+from .symmetry import SYMMETRY_LABELS
 from .unet import SuperResModel, UNetModel, EncoderUNetModel
 
 NUM_CLASSES = 1000
@@ -55,6 +56,7 @@ def model_and_diffusion_defaults():
         channel_mult="",
         dropout=0.0,
         class_cond=False,
+        class_scheme="filename",
         use_checkpoint=False,
         use_scale_shift_norm=True,
         resblock_updown=False,
@@ -96,8 +98,13 @@ def create_model_and_diffusion(
     resblock_updown,
     use_fp16,
     use_new_attention_order,
-    gray_imgs, ##### modified by sum: for admitting grayscale images #####
+    gray_imgs,
+    class_scheme="filename",
 ):
+    if class_scheme not in ("filename", "symmetry"):
+        raise ValueError(f"Unknown class scheme: {class_scheme}")
+    if class_scheme == "symmetry" and not (class_cond and gray_imgs and image_size == 64):
+        raise ValueError("Symmetry conditioning requires a class-conditional 64x64 grayscale model")
     model = create_model(
         image_size,
         num_channels,
@@ -105,6 +112,7 @@ def create_model_and_diffusion(
         channel_mult=channel_mult,
         learn_sigma=learn_sigma,
         class_cond=class_cond,
+        num_classes=len(SYMMETRY_LABELS) if class_scheme == "symmetry" else NUM_CLASSES,
         use_checkpoint=use_checkpoint,
         attention_resolutions=attention_resolutions,
         num_heads=num_heads,
@@ -147,7 +155,8 @@ def create_model(
     resblock_updown=False,
     use_fp16=False,
     use_new_attention_order=False,
-    gray_imgs=False ##### modified by sum: for admitting grayscale images #####
+    gray_imgs=False,
+    num_classes=NUM_CLASSES,
 ):
     if channel_mult == "":
         if image_size == 512:
@@ -176,7 +185,7 @@ def create_model(
         attention_resolutions=tuple(attention_ds),
         dropout=dropout,
         channel_mult=channel_mult,
-        num_classes=(NUM_CLASSES if class_cond else None),
+        num_classes=num_classes if class_cond else None,
         use_checkpoint=use_checkpoint,
         use_fp16=use_fp16,
         num_heads=num_heads,

@@ -7,6 +7,8 @@ from mpi4py import MPI
 import numpy as np
 from torch.utils.data import DataLoader, Dataset
 
+from .symmetry import SYMMETRY_LABELS
+
 
 def load_data(
     *,
@@ -17,7 +19,8 @@ def load_data(
     deterministic=False,
     random_crop=False,
     random_flip=True,
-    gray_imgs=False ##### modified by sum: for admitting grayscale images #####
+    gray_imgs=False,
+    class_scheme="filename",
 ):
     """
     For a dataset, create a generator over (images, kwargs) pairs.
@@ -41,7 +44,16 @@ def load_data(
         raise ValueError("unspecified data directory")
     all_files = _list_image_files_recursively(data_dir)
     classes = None
-    if class_cond:
+    if class_cond and class_scheme == "symmetry":
+        class_ids = {label: index for index, label in enumerate(SYMMETRY_LABELS)}
+        class_names = [bf.basename(bf.dirname(path)) for path in all_files]
+        if set(class_names) != set(class_ids):
+            raise ValueError(
+                f"Expected images in all five symmetry class folders {SYMMETRY_LABELS}, "
+                f"found {sorted(set(class_names))}"
+            )
+        classes = [class_ids[name] for name in class_names]
+    elif class_cond:
         # Assume classes are the first part of the filename,
         # before an underscore.
         class_names = [bf.basename(path).split("_")[0] for path in all_files]
@@ -57,6 +69,8 @@ def load_data(
         random_flip=random_flip,
         gray_imgs=gray_imgs, ##### modified by sum: for admitting grayscale images #####
     )
+    if class_scheme == "symmetry" and len(dataset) < batch_size:
+        raise ValueError("The symmetry dataset must supply a full batch per MPI rank")
     if deterministic:
         loader = DataLoader(
             dataset, batch_size=batch_size, shuffle=False, num_workers=1, drop_last=True

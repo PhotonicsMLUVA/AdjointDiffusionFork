@@ -1,0 +1,43 @@
+{
+  "shape": [
+    64,
+    64
+  ],
+  "k": 5,
+  "seed": 0,
+  "numpy": "1.26.4",
+  "scipy": "1.13.1",
+  "conditioning": "symmetry",
+  "classes": [
+    {
+      "id": 0,
+      "name": "asymmetric",
+      "images": 6000,
+      "unique_images": 6000
+    },
+    {
+      "id": 1,
+      "name": "mirror_x",
+      "images": 6000,
+      "unique_images": 6000
+    },
+    {
+      "id": 2,
+      "name": "mirror_y",
+      "images": 6000,
+      "unique_images": 6000
+    },
+    {
+      "id": 3,
+      "name": "D2",
+      "images": 6000,
+      "unique_images": 6000
+    },
+    {
+      "id": 4,
+      "name": "D4",
+      "images": 6000,
+      "unique_images": 5980
+    }
+  ]
+}

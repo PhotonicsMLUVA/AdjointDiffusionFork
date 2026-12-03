@@ -12,16 +12,21 @@ import torch.distributed as dist
 
 from guided_diffusion import dist_util, logger
 from guided_diffusion.script_util import (
-    NUM_CLASSES,
     model_and_diffusion_defaults,
     create_model_and_diffusion,
     add_dict_to_argparser,
     args_to_dict,
 )
+from guided_diffusion.symmetry import SYMMETRY_LABELS
 
 
 def main():
     args = create_argparser().parse_args()
+    if args.class_scheme == "symmetry":
+        args.num_classes = len(SYMMETRY_LABELS)
+    if args.seed >= 0:
+        th.manual_seed(args.seed)
+        np.random.seed(args.seed)
     logger.configure(dir=args.log_dir)
     
     assert args.guidance_type in ['dps', 'dds']
@@ -141,6 +146,7 @@ def create_argparser():
         num_classes=3,
         manual_class_id="",
         gpu_id="",
+        seed=-1,
         save_img=False,
         sim_guided=False, # parameters for simulation-guided sampling
         eta=1.0,
