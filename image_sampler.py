@@ -8,7 +8,12 @@ import image_sample_new as image_sample
 from guided_diffusion import logger
 
 def run_single(args):
-    
+    # final.npy and the evaluation row describe one design. Refuse settings
+    # that would silently evaluate only the last design (or bypass guidance).
+    if args.batch_size != 1 or args.num_samples != 1:
+        raise ValueError("image_sampler evaluates one design: set batch_size=1 and num_samples=1")
+    if not args.sim_guided or args.use_ddim:
+        raise ValueError("image_sampler requires sim_guided=True and use_ddim=False")
     os.makedirs(args.log_dir, exist_ok=True)
     sim_mod = importlib.import_module(args.sim_module)
     
@@ -18,6 +23,10 @@ def run_single(args):
             sim_cfg = pickle.load(fd)
     else:
         sim_cfg = sim_mod.Config()
+
+    if hasattr(sim_cfg, 'Nx') and hasattr(sim_cfg, 'Ny'):
+        if (args.nx, args.ny) != (sim_cfg.Nx, sim_cfg.Ny):
+            raise ValueError("sampler nx/ny must match the simulation Config Nx/Ny")
     
     
     with open(f'{args.log_dir}/sim_cfg.pkl', 'wb') as fd:
