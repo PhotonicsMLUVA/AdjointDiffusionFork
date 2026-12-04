@@ -140,3 +140,8 @@ samples per class with 100 reverse steps and fixed class-specific seeds.
 `evaluate_symmetry.py` thresholds saved grayscale pixels at 128, reports exact
 class matches and pixel mismatch rates, and saves a contact sheet. It reports
 constant masks separately because they satisfy every symmetry trivially.
+
+The [local CPU sampling results](runs/23743048/samples/) include the original
+grayscale PNGs, binarized contact sheets, and exact class counts. The mismatch
+column reports the worst pixel disagreement over the requested symmetry
+transforms, averaged over the samples in each class.

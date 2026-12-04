@@ -1,0 +1,6 @@
+requested,total,exact,exact_fraction,mean_worst_required_mismatch,observed_asymmetric,observed_mirror_x,observed_mirror_y,observed_D2,observed_D4,observed_constant,observed_other
+asymmetric,1,1,1.0,,1,0,0,0,0,0,0
+mirror_x,1,0,0.0,0.005859375,1,0,0,0,0,0,0
+mirror_y,1,0,0.0,0.00537109375,1,0,0,0,0,0,0
+D2,1,0,0.0,0.00146484375,1,0,0,0,0,0,0
+D4,1,0,0.0,0.00537109375,1,0,0,0,0,0,0

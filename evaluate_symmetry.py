@@ -46,7 +46,8 @@ def save_contact_sheet(examples, output):
     left, top, cell_width, cell_height = 90, 37, 100, 116
     sheet = Image.new("RGB", (left + columns * cell_width + 8, top + len(examples) * cell_height), "white")
     draw = ImageDraw.Draw(sheet)
-    draw.text((8, 8), "Requested class on the left. Observed symmetry below each binary sample.", fill="black")
+    draw.text((8, 6), "Requested class on the left", fill="black")
+    draw.text((8, 20), "Observed symmetry below", fill="black")
     for row, (requested, images) in enumerate(examples):
         y = top + row * cell_height
         draw.text((8, y + 32), requested, fill="black")

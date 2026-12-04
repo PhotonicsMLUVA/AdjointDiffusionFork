@@ -1,0 +1,6 @@
+requested,image,observed,worst_required_mismatch
+asymmetric,0,asymmetric,
+mirror_x,0,asymmetric,0.005859375
+mirror_y,0,asymmetric,0.00537109375
+D2,0,asymmetric,0.00146484375
+D4,0,asymmetric,0.00537109375

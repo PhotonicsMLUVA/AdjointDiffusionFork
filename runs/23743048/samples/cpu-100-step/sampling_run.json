@@ -1,0 +1,12 @@
+{
+  "checkpoint": "ema_0.9999_025000.pt",
+  "device": "CPU",
+  "torch": "2.15.0+cpu",
+  "reverse_steps": 100,
+  "base_diffusion_steps": 1000,
+  "samples_per_class": 1,
+  "seed": 20261203,
+  "physics_guidance": false,
+  "binarization": "saved grayscale pixel >= 128",
+  "optional_simulation_imports": "stubbed on Windows and inactive"
+}
