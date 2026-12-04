@@ -11,3 +11,5 @@ sensitivity.png
 final.npy
 figures
 figures/*
+xt_*/
+xt_*/*
