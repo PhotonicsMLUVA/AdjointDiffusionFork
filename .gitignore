@@ -8,7 +8,9 @@ log_sample
 wandb
 wandb/*
 sensitivity.png
+!runs/*/*/sensitivity.png
 final.npy
 !runs/*/*/final.npy
 figures
 figures/*
+!runs/*/*/figures/
