@@ -168,9 +168,10 @@ supports the quarter-turns in D4. The mirrored splitter uses the transpose of th
 crop and mirror operations for its gradient. The D4 averaging operator is its
 own adjoint.
 
-Each task records its guidance trace, sampled and physical masks, transmission
-metrics, and a center-wavelength field plot in `log_sample/guided_photonics/`.
-The launcher creates a results ZIP for each task. `metrics.json` reports symmetry
+Each task writes its outputs to `runs/<slurm-array-job-id>/<experiment>/`.
+The directory contains `guidance.csv`, `final.npy`, `physical_design.npy`,
+`metrics.json`, `fields.npz`, and `device_and_field.png`. The launcher also creates
+a results ZIP for each task. `metrics.json` reports symmetry
 mismatch separately for the raw sampler output and the realized binary device.
 
 The four completed Rivanna tasks for array 23931440 are documented in the

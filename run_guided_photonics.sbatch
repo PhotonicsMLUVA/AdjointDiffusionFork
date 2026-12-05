@@ -14,7 +14,7 @@ cd -- "${SLURM_SUBMIT_DIR:?Submit from the guided-photonics directory}"
 modes=(splitter-direct splitter-crop-mirror crossing-direct crossing-d4-projected)
 mode="${modes[${SLURM_ARRAY_TASK_ID:?Submit as a job array}]}"
 checkpoint="$(realpath -e -- "${1:?Pass the trained five-class EMA checkpoint}")"
-output="$PWD/log_sample/guided_photonics/$SLURM_ARRAY_JOB_ID/$mode"
+output="$PWD/runs/$SLURM_ARRAY_JOB_ID/$mode"
 package="$PWD/guided-$SLURM_ARRAY_JOB_ID-$mode"
 
 module load miniforge
