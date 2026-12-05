@@ -34,3 +34,15 @@ def classify_symmetry(array):
         if np.array_equal(array, transformed)
     )
     return _LABEL_BY_GROUP.get(group)
+
+
+def project_d4(array):
+    """Average each D4 pixel orbit. Its adjoint is the same projection."""
+    weights = np.asarray(array, dtype=float)
+    if weights.ndim != 2 or weights.shape[0] != weights.shape[1]:
+        raise ValueError("D4 projection requires a square 2D design")
+    indices = np.arange(weights.size).reshape(weights.shape)
+    orbits = np.minimum.reduce([indices, *square_transforms(indices).values()]).ravel()
+    totals = np.bincount(orbits, weights=weights.ravel())
+    counts = np.bincount(orbits)
+    return (totals[orbits] / counts[orbits]).reshape(weights.shape)

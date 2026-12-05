@@ -3,7 +3,7 @@
 
 Same three entry points as the 1x2 splitter file:
 
-    make_sampler_sim(cfg)  -> function with the sampler's signature, returns (fom, gradient on the half design)
+    make_sampler_sim(cfg)  -> function with the sampler's signature, returns (fom, gradient on the sampler grid)
     evaluate(design, cfg)  -> dict with bar/cross transmission, split ratio, reflection, isolation per wavelength
     get_fields(design, cfg) -> dict with the field at the center wavelength, permittivity and coordinates
 
@@ -11,6 +11,7 @@ Same three entry points as the 1x2 splitter file:
 (first array axis = Meep x = propagation, last = Meep y). It is mirrored about y = 0 internally
 to build the full Nx x (2*Ny_half) design, so the coupler is exactly symmetric and input 2
 behaves as the mirror image of input 1. Gradients are folded back onto the half.
+With mirror_design=False, both the design and its gradient use the full grid.
 0 = cladding, 1 = core.
 
 Ports (all at x = -/+ edge of the design region):
@@ -75,6 +76,8 @@ class Config:
     eig_parity: int = mp.EVEN_Z      # in-plane E (TE); use mp.ODD_Z for Ez, mp.NO_PARITY for both
     beta: float = 300.0              # sharpness of the soft minimum over wavelengths (J is ~1e-3..1e-2)
     mu_loss: float = 0.1             # weight of the loss term (1 - T)^2 relative to the split term (kappa - 0.5)^2
+    mirror_design: bool = True
+    input_port: int = 1
 
     # ---- derived geometry (gaps from the design edge as in the splitter file)
     @property
@@ -87,6 +90,10 @@ class Config:
     @property
     def Ny(self):
         return 2 * self.Ny_half
+
+    @property
+    def design_shape(self):
+        return self.Nx, self.Ny_half if self.mirror_design else self.Ny
 
     @property
     def Dx(self):
@@ -115,6 +122,12 @@ class Config:
     @property
     def y_port(self):
         return self.snap(self.sep / 2)
+
+    @property
+    def y_input(self):
+        if self.input_port not in (1, 2):
+            raise ValueError("input_port must be 1 or 2")
+        return self.y_port if self.input_port == 1 else -self.y_port
 
     @property
     def mon_height(self):
@@ -148,16 +161,8 @@ def fold_gradient(g_full, cfg):
     return (g[:, :cfg.Ny_half] + np.flip(g[:, cfg.Ny_half:], axis=-1)).reshape(-1)
 
 
-def _prep_half(design, cfg):
-    arr = np.squeeze(np.asarray(design, dtype=float))
-    if arr.size != cfg.Nx * cfg.Ny_half:
-        raise ValueError(f"half design has {arr.size} values, expected {cfg.Nx}x{cfg.Ny_half} = "
-                         f"{cfg.Nx * cfg.Ny_half}")
-    return np.clip(arr, 0.0, 1.0).reshape(cfg.Nx, cfg.Ny_half)
-
-
 def _full_flat(design, cfg):
-    return mirror_half(_prep_half(design, cfg), cfg).flatten()
+    return full_design(design, cfg).ravel()
 
 
 # ----------------------------------------------------------------------------- builders
@@ -181,7 +186,7 @@ def _build_sim(cfg):
     sources = [mp.EigenModeSource(
         mp.GaussianSource(cfg.fcen, fwidth=fwidth),
         eig_band=1, eig_kpoint=mp.Vector3(1), direction=mp.NO_DIRECTION,
-        size=mp.Vector3(0, cfg.mon_height), center=mp.Vector3(cfg.src_x, yp),
+        size=mp.Vector3(0, cfg.mon_height), center=mp.Vector3(cfg.src_x, cfg.y_input),
         **src_kwargs,
     )]
 
@@ -199,7 +204,7 @@ def _build_sim(cfg):
 def _monitors(sim, cfg):
     kw = {} if cfg.eig_parity == mp.NO_PARITY else {"eig_parity": cfg.eig_parity}
     size = mp.Vector3(y=cfg.mon_height)
-    x, y = cfg.mon_x, cfg.y_port
+    x, y = cfg.mon_x, cfg.y_input
     inp   = mpa.EigenmodeCoefficient(sim, mp.Volume(center=mp.Vector3(-x,  y), size=size), mode=1, **kw)
     refl  = mpa.EigenmodeCoefficient(sim, mp.Volume(center=mp.Vector3(-x,  y), size=size), mode=1,
                                      forward=False, **kw)
@@ -266,29 +271,28 @@ def _soft_min(J, beta):
     return fom, w / w.sum()
 
 
+def _aggregate_gradient(values, gradient, cfg):
+    nf = cfg.n_wavelengths
+    objective = values[0] if isinstance(values, (list, tuple)) else values
+    fom, weights = _soft_min(_per_freq(objective, nf), cfg.beta)
+    derivatives = np.asarray(gradient, dtype=float).reshape(cfg.Nx * cfg.Ny, nf)
+    return fom, derivatives @ weights
+
+
 # ----------------------------------------------------------------------------- 1) for the sampler
 
 def make_sampler_sim(cfg=None):
-    """Returns a function with the signature p_sample expects. It receives the HALF design and
-    returns (fom, gradient on the half design). fom = soft minimum over wavelengths of
+    """Return (fom, gradient) on the configured sampler grid. The FoM is a soft minimum of
     -[(kappa - 0.5)^2 + mu_loss * (1 - T)^2], with T = T_bar + T_cross and kappa = T_cross / T;
     0 is a perfect lossless 3 dB coupler at every wavelength."""
     cfg = cfg or Config()
-    nf = cfg.n_wavelengths
-
     def coupler_sim(struct_np, t, exp_name, prop_dir='top', save_inter=False, interval=1, flag_last=False):
         mp.verbosity(0)
         opt, _, _ = _build_opt(cfg, with_diagnostics=False)
         x = _full_flat(struct_np, cfg)
         opt.update_design([x])
-        f0, g = opt([x])
-        J = _per_freq(f0[0] if isinstance(f0, (list, tuple)) else f0, nf)
-        g = np.asarray(g, dtype=float)
-        if g.ndim == 1:
-            g = g[:, None]                  # (n_pixels, nf)
-        fom, w = _soft_min(J, cfg.beta)
-        g_full = (g[:, :nf] * w[None, :]).sum(axis=1)
-        return fom, fold_gradient(g_full, cfg)
+        fom, g_full = _aggregate_gradient(*opt([x]), cfg)
+        return fom, fold_gradient(g_full, cfg) if cfg.mirror_design else g_full
 
     return coupler_sim
 
@@ -297,7 +301,7 @@ def make_sampler_sim(cfg=None):
 
 def evaluate(design, cfg=None, verbose=False):
     """Forward run only (if your Meep supports need_gradient=False). Per wavelength: bar and cross
-    transmission, reflection back into input 1, and light leaving through input 2 (isolation).
+    transmission, reflection back into the excited input, and light leaving through the other input.
     Summary values are worst cases over the band."""
     cfg = cfg or Config()
     nf = cfg.n_wavelengths
@@ -334,11 +338,18 @@ def evaluate(design, cfg=None, verbose=False):
 
 def get_fields(design, cfg=None, component=None, wavelength=None):
     """One forward run; frequency-domain field at `wavelength` (default: center wavelength) over the
-    whole cell for the full (mirrored) design. Same return dict as the splitter file."""
+    whole cell for the physical design."""
     cfg = cfg or Config()
     mp.verbosity(0)
     sim, dv, _ = _build_sim(cfg)
     dv.update_weights(_full_flat(design, cfg))
+    fields = _field_data(sim, cfg, component, wavelength)
+    x, y, h = cfg.mon_x, cfg.y_input, cfg.mon_height
+    fields["monitors"] = [(-x, y, h), (-x, -y, h), (x, y, h), (x, -y, h)]
+    return fields
+
+
+def _field_data(sim, cfg, component, wavelength):
     fr = 1 / (wavelength or cfg.center_wavelength)
 
     region = dict(center=mp.Vector3(), size=mp.Vector3(cfg.Sx, cfg.Sy))
@@ -360,7 +371,6 @@ def get_fields(design, cfg=None, component=None, wavelength=None):
         xs = np.linspace(-cfg.Sx / 2, cfg.Sx / 2, fld.shape[0])
         ys = np.linspace(-cfg.Sy / 2, cfg.Sy / 2, fld.shape[1])
 
-    x, y, h = cfg.mon_x, cfg.y_port, cfg.mon_height
     return {
         "field": fld,
         "component": "Ez" if comp == mp.Ez else "Hz",
@@ -369,13 +379,17 @@ def get_fields(design, cfg=None, component=None, wavelength=None):
         "x": xs,
         "y": ys,
         "extent": [-cfg.Sx / 2, cfg.Sx / 2, -cfg.Sy / 2, cfg.Sy / 2],
-        "monitors": [(-x, y, h), (-x, -y, h), (x, y, h), (x, -y, h)],   # in1, in2, bar, cross
     }
 
 
 # ----------------------------------------------------------------------------- helpers
 
 def full_design(design, cfg=None):
-    """The mirrored (Nx, Ny) design, e.g. for plotting or feature-size checks."""
+    """Return the physical (Nx, Ny) grid from the configured sampler grid."""
     cfg = cfg or Config()
-    return mirror_half(_prep_half(design, cfg), cfg)
+    array = np.asarray(design, dtype=float)
+    nx, ny = cfg.design_shape
+    if array.size != nx * ny:
+        raise ValueError(f"Design has {array.size} pixels, expected {nx}x{ny}")
+    weights = np.clip(array, 0, 1).reshape(nx, ny)
+    return mirror_half(weights, cfg) if cfg.mirror_design else weights

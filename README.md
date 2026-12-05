@@ -145,3 +145,34 @@ The [local CPU sampling results](runs/23743048/samples/) include the original
 grayscale PNGs, binarized contact sheets, and exact class counts. The mismatch
 column reports the worst pixel disagreement over the requested symmetry
 transforms, averaged over the samples in each class.
+
+### Guided splitter and crossing experiments
+
+Use `run_guided_photonics.sbatch` with the trained symmetry EMA checkpoint. The
+four Slurm array tasks use the same seed, normalized DPS gradients, `eta=1`, and
+100 reverse steps. `--image_size 64` keeps the trained U-Net architecture while
+the sampler's `nx` and `ny` specify the generated grid.
+
+| Task | Model condition | Sampler grid | Simulated design |
+| --- | --- | --- | --- |
+| 0 | `mirror_x` | 128×64 | Use the full splitter mask |
+| 1 | `mirror_x` | 128×64 | Crop the first 32 columns and mirror inside the splitter |
+| 2 | `D4` | 64×64 | Use the full square crossing mask |
+| 3 | `D4` | 64×64 | Average D4 orbits during guidance and binarize the physical mask |
+
+The splitters use the notebook's five wavelengths from 1510 to 1590 nm. Guidance
+excites input 1 and the final splitter measurements also test input 2. The
+crossing uses four identical waveguides and maximizes west-to-east through power
+minus north and south crosstalk and reflection over the same band. A square grid
+supports the quarter-turns in D4. The mirrored splitter uses the transpose of the
+crop and mirror operations for its gradient. The D4 averaging operator is its
+own adjoint.
+
+Each task records its guidance trace, sampled and physical masks, transmission
+metrics, and a center-wavelength field plot in `log_sample/guided_photonics/`.
+The launcher creates a results ZIP for each task. `metrics.json` reports symmetry
+mismatch separately for the raw sampler output and the realized binary device.
+
+The four completed Rivanna tasks for array 23931440 are documented in the
+[guided run archive](runs/23931440/). They used the step-25,000 symmetry EMA from
+[training run 23743048](runs/23743048/).

@@ -1,0 +1,55 @@
+{
+  "slurm_array": 23931440,
+  "training_run": 23743048,
+  "checkpoint": "../23743048/ema_0.9999_025000.pt",
+  "checkpoint_sha256": "eefb9ea1819d359aa30d2b66adbce5dd247d6f478caea29841032f09618f7670",
+  "seed": 0,
+  "eta": 1.0,
+  "published_log_redactions": [
+    "cluster username",
+    "cluster filesystem paths",
+    "compute node"
+  ],
+  "tasks": [
+    {
+      "task": 0,
+      "mode": "splitter-direct",
+      "reverse_steps": 100,
+      "guided_steps": 99,
+      "elapsed_seconds": 1091.8397,
+      "final_sampler_fom_rounded": -0.00075,
+      "slurm_log": "slurm-guided-23931440_0.log",
+      "rivanna_results_archive": "guided-23931440-splitter-direct.zip"
+    },
+    {
+      "task": 1,
+      "mode": "splitter-crop-mirror",
+      "reverse_steps": 100,
+      "guided_steps": 99,
+      "elapsed_seconds": 1170.4711,
+      "final_sampler_fom_rounded": -0.00548,
+      "slurm_log": "slurm-guided-23931440_1.log",
+      "rivanna_results_archive": "guided-23931440-splitter-crop-mirror.zip"
+    },
+    {
+      "task": 2,
+      "mode": "crossing-direct",
+      "reverse_steps": 100,
+      "guided_steps": 99,
+      "elapsed_seconds": 818.2735,
+      "final_sampler_fom_rounded": 0.99263,
+      "slurm_log": "slurm-guided-23931440_2.log",
+      "rivanna_results_archive": "guided-23931440-crossing-direct.zip"
+    },
+    {
+      "task": 3,
+      "mode": "crossing-d4-projected",
+      "reverse_steps": 100,
+      "guided_steps": 99,
+      "elapsed_seconds": 1010.227,
+      "final_sampler_fom_rounded": 0.96976,
+      "slurm_log": "slurm-guided-23931440_3.log",
+      "rivanna_results_archive": "guided-23931440-crossing-d4-projected.zip"
+    }
+  ]
+}
