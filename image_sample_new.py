@@ -5,6 +5,7 @@ import torch.distributed as dist
 import argparse
 
 from guided_diffusion import dist_util
+from guided_diffusion.eta_schedules import guided_step_count, validate_schedule
 from guided_diffusion.script_util import (
     NUM_CLASSES,
     model_and_diffusion_defaults,
@@ -14,10 +15,12 @@ from guided_diffusion.script_util import (
 )
 
 def n_simulations(sched, inter_rate=1):
-    """Meep runs a schedule will use: 2 per guided step + 3 at t = 0."""
-    t_cur = len(sched) - 1 - np.arange(len(sched))
-    guided = (sched > 0) & (t_cur % inter_rate == 0) & (t_cur > 0)
-    return 2 * int(guided.sum()) + 3
+    """Legacy workload proxy, not a measured count of Meep solves.
+
+    Retained for notebooks that import it. Each final evaluation may itself
+    include forward and adjoint solves; use guided_step_count for updates.
+    """
+    return 2 * guided_step_count(sched, inter_rate) + 3
 
 
 def model_out_to_standard_image(sample):
@@ -67,16 +70,17 @@ def run_sampling(args, logger, sim=None):
     
     n_steps = diffusion.num_timesteps
     if args.eta_file:
-        sched = np.asarray(np.load(args.eta_file), dtype=float).ravel()
+        sched = validate_schedule(np.load(args.eta_file, allow_pickle=False))
         if len(sched) != n_steps:
             logger.log(f"eta schedule has {len(sched)} values for {n_steps} steps; resampling")
             sched = np.interp(np.linspace(0, 1, n_steps), np.linspace(0, 1, len(sched)), sched)
     else:
-        sched = np.full(n_steps, float(args.eta))
+        sched = validate_schedule(np.full(n_steps, float(args.eta)))
 
     my_kwargs['eta_schedule'] = sched
     np.save(os.path.join(logger.get_dir(), "eta_schedule.npy"), sched)    # record what this run used
-    logger.log(f"eta schedule from '{args.eta_file or 'constant'}': {n_simulations(sched, args.inter_rate)} simulations")
+    guided_steps = guided_step_count(sched, args.inter_rate, args.stoptime)
+    logger.log(f"eta schedule from '{args.eta_file or 'constant'}': {guided_steps} guidance updates, plus final evaluations")
     
     model.load_state_dict(
             dist_util.load_state_dict(args.model_path, map_location='cpu')
@@ -228,7 +232,7 @@ def main():
     from guided_diffusion import logger
     import meep_sims.splitter_1by2 as splitter_1by2
     
-    sim_cfg = splitter_1by2.SplitterConfig()
+    sim_cfg = splitter_1by2.Config()
     sim = splitter_1by2.make_sampler_sim(cfg=sim_cfg)
 
     args = create_argparser().parse_args()

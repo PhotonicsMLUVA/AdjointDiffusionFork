@@ -24,7 +24,11 @@ def setup_dist():
     """
     if dist.is_initialized():
         return
-    os.environ["CUDA_VISIBLE_DEVICES"] = f"{MPI.COMM_WORLD.Get_rank() % GPUS_PER_NODE}"
+    # A scheduler or the sweep launcher may already have assigned a GPU.
+    # Replacing that mask makes independent jobs contend for physical GPU 0.
+    os.environ.setdefault(
+        "CUDA_VISIBLE_DEVICES", f"{MPI.COMM_WORLD.Get_rank() % GPUS_PER_NODE}"
+    )
 
     comm = MPI.COMM_WORLD
     backend = "gloo" if not th.cuda.is_available() else "nccl"
